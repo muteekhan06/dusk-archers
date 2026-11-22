@@ -1,0 +1,8 @@
+node_modules/
+android/
+dist/
+*.zip
+dusk-archers-full (11).html
+.DS_Store
+Thumbs.db
+*.log
