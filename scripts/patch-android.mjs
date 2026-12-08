@@ -26,7 +26,7 @@ edit('variables.gradle', (s) =>
     .replace(/targetSdkVersion\s*=\s*\d+/, 'targetSdkVersion = 35')
 );
 
-// 2. Lock landscape orientation & dark theme in AndroidManifest.xml
+// 2. Lock landscape orientation in AndroidManifest.xml
 edit('app/src/main/AndroidManifest.xml', (s) => {
   if (!s.includes('android:screenOrientation')) {
     s = s.replace('<activity', '<activity android:screenOrientation="sensorLandscape"');
@@ -34,7 +34,25 @@ edit('app/src/main/AndroidManifest.xml', (s) => {
   return s;
 });
 
-// 3. Set dark #12132b window background & shortEdges cutout mode in styles.xml
+// 3. Ensure colors.xml exists with dusk_bg
+const colorsPath = path.join(androidDir, 'app/src/main/res/values/colors.xml');
+fs.mkdirSync(path.dirname(colorsPath), { recursive: true });
+if (fs.existsSync(colorsPath)) {
+  let c = fs.readFileSync(colorsPath, 'utf8');
+  if (!c.includes('dusk_bg')) {
+    c = c.replace('</resources>', '    <color name="dusk_bg">#12132b</color>\n</resources>');
+    fs.writeFileSync(colorsPath, c, 'utf8');
+  }
+} else {
+  fs.writeFileSync(
+    colorsPath,
+    '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="dusk_bg">#12132b</color>\n</resources>\n',
+    'utf8'
+  );
+}
+console.log('[patch-android] Ensured colors.xml');
+
+// 4. Set dark #12132b window background & shortEdges cutout mode on ALL themes in styles.xml
 edit('app/src/main/res/values/styles.xml', (s) => {
   const darkItems = `
         <item name="android:windowBackground">@color/dusk_bg</item>
@@ -43,26 +61,13 @@ edit('app/src/main/res/values/styles.xml', (s) => {
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>`;
   if (!s.includes('windowLayoutInDisplayCutoutMode')) {
-    s = s.replace('</style>', `${darkItems}\n    </style>`);
+    s = s.replaceAll('</style>', `${darkItems}\n    </style>`);
   }
   return s;
 });
 
-// Add dusk_bg color resource
-const colorsPath = path.join(androidDir, 'app/src/main/res/values/colors.xml');
-if (fs.existsSync(colorsPath)) {
-  let c = fs.readFileSync(colorsPath, 'utf8');
-  if (!c.includes('dusk_bg')) {
-    c = c.replace('</resources>', '    <color name="dusk_bg">#12132b</color>\n</resources>');
-    fs.writeFileSync(colorsPath, c, 'utf8');
-    console.log('[patch-android] Patched colors.xml');
-  }
-}
-
-// 4. Enable true edge-to-edge immersive fullscreen in MainActivity.java
-edit('app/src/main/java/com/muteekhan/duskarchers/MainActivity.java', (s) => {
-  if (s.includes('WindowInsetsControllerCompat')) return s;
-  return `package com.muteekhan.duskarchers;
+// 5. Enable true edge-to-edge immersive fullscreen in MainActivity.java
+edit('app/src/main/java/com/muteekhan/duskarchers/MainActivity.java', () => `package com.muteekhan.duskarchers;
 
 import android.os.Bundle;
 import android.view.View;
@@ -100,5 +105,4 @@ public class MainActivity extends BridgeActivity {
         }
     }
 }
-`;
-});
+`);
