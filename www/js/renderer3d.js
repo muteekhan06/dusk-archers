@@ -81,8 +81,8 @@ function createFighterRig() {
 export class Renderer3D {
   constructor(canvas) {
     this.canvas = canvas;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(1);
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(36, 16 / 9, 0.5, 220);
 
@@ -145,7 +145,7 @@ export class Renderer3D {
   }
 
   resize(w, h) {
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    this.renderer.setPixelRatio(1);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / Math.max(1, h);
     this.camera.updateProjectionMatrix();
