@@ -9,7 +9,7 @@ let W = 800, OX = 0, PX = 115, K = 1, KY = 1, bgc = [];
 const R = (a, b) => a + Math.random() * (b - a);
 
 let L, P, E, arrows = [], pops = [], st = 'play', scene = 'menu', mode = 'camp';
-let level = 1, score = 0, combo = 0, shake = 0, slow = 0, acc = 0;
+let level = 1, score = 0, combo = 0, shake = 0, slow = 0, timeScale = 1, camZ2d = 1, camX2d = 0, camY2d = 0;
 let tm = 0, ac = 0, th = 0, wind = 0, sv = false, nxt = 0, rg = [], qk = 0;
 let evT = 15, bn = { s: '', t: 0 }, mt = [], ob = [], obT = 6, wl = [], zp = [], br = false;
 let lvC = 0, lvS = 0, mT = 0, mi = 0, AC = null, shopTab = 0, parts = [];
@@ -119,35 +119,72 @@ function gY(x) {
   return 400;
 }
 function mk(x, y, dir, col) {
-  const f = { x, y, dir, col, hp: 100, mx: 100, dead: false, flash: 0, pull: 0, tp: 0, cool: 0, drag: null, type: 0, av: { x: dir * Math.cos(0.3), y: -Math.sin(0.3) }, p: [], c: [] };
+  const f = { x, y, dir, col, hp: 100, mx: 100, dead: false, flash: 0, pull: 0, recoil: 0, tp: 0, cool: 0, drag: null, type: 0, av: { x: dir * Math.cos(0.3), y: -Math.sin(0.3) }, p: [], c: [] };
   for (let i = 0; i < 7; i++) f.p.push({ x, y, px: x, py: y });
   pose(f);
   return f;
 }
 function pose(f) {
-  const { x, y } = f, a = Math.atan2(f.av.y, f.av.x), ux = Math.cos(a), uy = Math.sin(a), bob = Math.sin(tm * 2.2 + f.dir) * 1.3, nx = x, ny = y - 56 + bob;
+  f.recoil *= 0.82;
+  const { x, y } = f, a = Math.atan2(f.av.y, f.av.x), ux = Math.cos(a), uy = Math.sin(a);
+  const bob = Math.sin(tm * 2.2 + f.dir) * 1.3;
+  const lean = -f.dir * (f.pull * 3.5 + f.recoil * 4);
+  const nx = x + lean, ny = y - 56 + bob;
   const set = (i, px, py) => { const p = f.p[i]; p.x = p.px = px; p.y = p.py = py; };
-  set(0, x, y - 67 + bob); set(1, nx, ny); set(2, x, y - 30 + bob * 0.4);
-  set(3, nx + ux * 20, ny + uy * 20); set(4, nx - ux * (6 + f.pull * 12), ny - uy * (6 + f.pull * 12));
-  set(5, x - 7, y); set(6, x + 7, y);
+  set(0, nx + lean * 0.4, y - 67 + bob);
+  set(1, nx, ny);
+  set(2, x + lean * 0.3, y - 30 + bob * 0.4);
+  set(3, nx + ux * (20 - f.recoil * 4), ny + uy * (20 - f.recoil * 4));
+  set(4, nx - ux * (6 + f.pull * 12), ny - uy * (6 + f.pull * 12));
+  set(5, x - 8, y);
+  set(6, x + 8, y);
 }
 function die(f, vx, vy) {
   f.dead = true; snd(90, 0.5, 'sawtooth'); haptic('HEAVY');
   const l = [[0, 1], [1, 2], [1, 3], [1, 4], [2, 5], [2, 6], [0, 2]];
   f.c = l.map(([a, b]) => ({ a, b, d: Math.hypot(f.p[a].x - f.p[b].x, f.p[a].y - f.p[b].y) }));
-  f.p.forEach((p) => { p.px = p.x - vx * 0.5 + R(-1, 1); p.py = p.y - vy * 0.5 - 2 + R(-1, 1); });
+  // Soft anti-collapse constraints so limbs bend naturally without folding into a ball
+  f.sc = [
+    { a: 5, b: 6, min: 10 },
+    { a: 0, b: 2, min: 30 },
+    { a: 1, b: 5, min: 40 },
+    { a: 1, b: 6, min: 40 },
+  ];
+  // Realistic topple impulse: upper body takes knockback while feet stay heavier
+  const k = Math.max(2.5, Math.min(8, Math.hypot(vx, vy) * 0.42));
+  const dir = vx >= 0 ? 1 : -1;
+  f.p.forEach((p, idx) => {
+    const w = idx <= 1 ? 1.0 : idx <= 4 ? 0.65 : 0.15;
+    p.px = p.x - (dir * k * w + R(-0.4, 0.4));
+    p.py = p.y - (Math.min(0, vy * 0.25) - 1.2) * w;
+  });
 }
-function physics(f) {
+function physics(f, ts = 1) {
+  const drag = Math.pow(0.985, ts);
+  const grav = 0.36 * ts * ts;
   f.p.forEach((p) => {
-    const vx = (p.x - p.px) * 0.99, vy = (p.y - p.py) * 0.99;
-    p.px = p.x; p.py = p.y; p.x += vx; p.y += vy + 0.4;
+    let vx = (p.x - p.px) * drag, vy = (p.y - p.py) * drag;
+    p.px = p.x; p.py = p.y;
+    p.x += vx; p.y += vy + grav;
     const g = gY(p.x);
-    if (p.y > g) { p.y = g; p.px = p.x - (p.x - p.px) * 0.4; p.py = p.y; }
+    if (p.y >= g) {
+      p.y = g;
+      const gvx = (p.x - p.px) * 0.72;
+      p.px = Math.abs(gvx) < 0.04 ? p.x : p.x - gvx;
+      p.py = p.y;
+    }
   });
-  for (let k = 0; k < 6; k++) f.c.forEach((c) => {
-    const a = f.p[c.a], b = f.p[c.b], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, s = ((d - c.d) / d) * 0.5;
-    a.x += dx * s; a.y += dy * s; b.x -= dx * s; b.y -= dy * s;
-  });
+  for (let k = 0; k < 10; k++) {
+    f.c.forEach((c) => {
+      const a = f.p[c.a], b = f.p[c.b], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, s = ((d - c.d) / d) * 0.5;
+      a.x += dx * s; a.y += dy * s; b.x -= dx * s; b.y -= dy * s;
+    });
+    if (f.sc) f.sc.forEach((c) => {
+      const a = f.p[c.a], b = f.p[c.b], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
+      if (d < c.min) { const s = ((d - c.min) / d) * 0.25; a.x += dx * s; a.y += dy * s; b.x -= dx * s; b.y -= dy * s; }
+    });
+    f.p.forEach((p) => { const g = gY(p.x); if (p.y > g) p.y = g; });
+  }
 }
 function newLevel() {
   PX = Math.round(115 + OX * 0.35);
@@ -171,7 +208,7 @@ function newLevel() {
   wind = mode === 'camp' && level < 2 && !sv && !SV.diff ? 0 : R(-0.025, 0.025) * Math.min(1.6, 0.4 + DL() * 0.12) * (th === 1 ? 1.6 : th === 4 ? 1.4 : 1);
   P.type = mode === 'camp' ? SV.arrow : 0; P.bc = BW[SV.bow][1]; P.tr = SV.trail;
   arrows = []; pops = []; rg = []; mt = []; lvC = lvS = 0; ob = []; wl = []; zp = [];
-  obT = R(5, 8); qk = 0; evT = R(12, 18); bn.t = 0; st = 'play'; combo = 0; slow = 0;
+  obT = R(5, 8); qk = 0; evT = R(12, 18); bn.t = 0; st = 'play'; combo = 0; slow = 0; timeScale = 1; camZ2d = 1; camX2d = W / 2; camY2d = H / 2;
   refreshHudUI();
 }
 function startGame(m) {
@@ -209,7 +246,7 @@ function fire(o, vx, vy) {
     const c = Math.cos(r), s = Math.sin(r);
     arrows.push({ x: h.x, y: h.y, vx: vx * c - vy * s, vy: vx * s + vy * c, o, life: 0, stuck: false, b: 3 });
   });
-  o.pull = 0;
+  o.pull = 0; o.recoil = 1;
 }
 function chaos() {
   evT = R(14, 22) * Math.max(0.5, 1 - DL() * 0.03);
@@ -318,7 +355,7 @@ function enemyAI(dt) {
   }
 }
 
-function step(dt) {
+function step(dt, ts = 1) {
   if (scene === 'menu') {
     if (!P.dead) pose(P);
     if (!E.dead) pose(E);
@@ -328,14 +365,14 @@ function step(dt) {
   if (mode === 'camp' && E.kind === 'teleporter' && !E.dead && (E.tpT = (E.tpT || 2) - dt) <= 0) {
     E.tpT = R(2, 3.5); spark(E.x, E.p[2].y, 12, '#ff7bd5'); E.x = L.ex + R(-35, 35);
   }
-  if (sv && st === 'win' && !P.dead && --nxt <= 0) { level++; newLevel(); }
+  if (sv && st === 'win' && !P.dead && (nxt -= ts) <= 0) { level++; newLevel(); }
   if (!P.dead) pose(P); if (!E.dead) pose(E);
-  if (P.dead) physics(P); if (E.dead) physics(E);
-  P.cool -= dt; E.cool -= dt; bn.t--;
-  if (mode === 'camp' && st === 'play' && !P.dead) P.hp = Math.min(P.mx || 100, P.hp + (SV.up[3] || 0) * 0.004);
-  if (qk > 0) { qk--; shake = Math.max(shake, 5); }
+  if (P.dead) physics(P, ts); if (E.dead) physics(E, ts);
+  P.cool -= dt; E.cool -= dt; bn.t -= ts;
+  if (mode === 'camp' && st === 'play' && !P.dead) P.hp = Math.min(P.mx || 100, P.hp + (SV.up[3] || 0) * 0.004 * ts);
+  if (qk > 0) { qk -= ts; shake = Math.max(shake, 5); }
   if (mode === 'camp' && st === 'play' && (level >= 2 || sv) && (evT -= dt) <= 0) chaos();
-  mt.forEach((m) => { m.y += 6; if (m.y >= gY(m.x)) { boom({ x: m.x, y: m.y, o: null, vx: 0, vy: 0 }); m.d = 1; } });
+  mt.forEach((m) => { m.y += 6 * ts; if (m.y >= gY(m.x)) { boom({ x: m.x, y: m.y, o: null, vx: 0, vy: 0 }); m.d = 1; } });
   mt = mt.filter((m) => !m.d);
   obT -= dt;
   if (st === 'play' && obT <= 0 && (mode === 'duel' || level >= 2 || sv)) {
@@ -346,41 +383,41 @@ function step(dt) {
   ob.forEach((o) => { o.t -= dt; o.s = Math.min(1, o.s + dt * 3); });
   ob = ob.filter((o) => o.t > -0.5);
   if (L.ph <= 0 && L.ey < 400) { L.ey = 400; spark(L.ex, 390, 24, '#c9b79a'); shake = 14; snd(50, 0.6, 'sawtooth'); }
-  if (!E.dead && E.y < L.ey) E.y = Math.min(L.ey, E.y + 6);
+  if (!E.dead && E.y < L.ey) E.y = Math.min(L.ey, E.y + 6 * ts);
   wl.forEach((w) => {
-    w.t--;
-    arrows.forEach((a) => { if (a.stuck) return; const dx = w.x - a.x, dy = w.y - a.y, d = Math.hypot(dx, dy); if (d < 170 && d > 4) { a.vx += (dx / d) * 0.35; a.vy += (dy / d) * 0.35; } });
+    w.t -= ts;
+    arrows.forEach((a) => { if (a.stuck) return; const dx = w.x - a.x, dy = w.y - a.y, d = Math.hypot(dx, dy); if (d < 170 && d > 4) { a.vx += (dx / d) * 0.35 * ts; a.vy += (dy / d) * 0.35 * ts; } });
     [P, E].forEach((f) => {
-      if (f.dead) f.p.forEach((p) => { const dx = w.x - p.x, dy = w.y - p.y, d = Math.hypot(dx, dy); if (d < 170 && d > 4) { p.px -= (dx / d) * 0.8; p.py -= (dy / d) * 0.8; } });
-      else if (f !== w.o && w.t % 30 === 0 && Math.hypot(f.p[2].x - w.x, f.p[2].y - w.y) < 80) harm(f, 8, { x: w.x, y: w.y, vx: 0, vy: 0, o: w.o }, false);
+      if (f.dead) f.p.forEach((p) => { const dx = w.x - p.x, dy = w.y - p.y, d = Math.hypot(dx, dy); if (d < 170 && d > 4) { p.px -= (dx / d) * 0.8 * ts; p.py -= (dy / d) * 0.8 * ts; } });
+      else if (f !== w.o && Math.floor(w.t) % 30 === 0 && Math.hypot(f.p[2].x - w.x, f.p[2].y - w.y) < 80) harm(f, 8, { x: w.x, y: w.y, vx: 0, vy: 0, o: w.o }, false);
     });
   });
-  wl = wl.filter((w) => w.t > 0); zp.forEach((z) => z.t--); zp = zp.filter((z) => z.t > 0);
+  wl = wl.filter((w) => w.t > 0); zp.forEach((z) => (z.t -= ts)); zp = zp.filter((z) => z.t > 0);
   [P, E].forEach((f) => { if (f.drag) f.pull += (f.tp - f.pull) * 0.3; });
   enemyAI(dt);
-  parts.forEach((q) => { q.x += q.vx; q.y += q.vy; q.vy += 0.12; q.t--; });
+  parts.forEach((q) => { q.x += q.vx * ts; q.y += q.vy * ts; q.vy += 0.12 * ts; q.t -= ts; });
   parts = parts.filter((q) => q.t > 0);
   arrows.forEach((a) => {
-    if (a.stuck) { a.life++; return; }
+    if (a.stuck) { a.life += ts; return; }
     for (let i = 0; i < 4; i++) {
-      a.x += a.vx / 4; a.y += a.vy / 4;
+      a.x += (a.vx * ts) / 4; a.y += (a.vy * ts) / 4;
       if (hit(a, E) || hit(a, P)) { if (a.o.type === 6) continue; imp(a); a.stuck = true; a.life = 999; break; }
       const ob1 = a.o.type === 6 ? null : ob.find((o) => o.t > 0 && o.s > 0.8 && a.x > o.x && a.x < o.x + o.w && a.y > o.y && a.y < o.y + o.h);
-      if (ob1) { if (a.o.type === 3 && a.b > 0) { a.b--; a.vx *= -1; a.x += a.vx; spark(a.x, a.y, 4, '#8fe8ff'); break; } imp(a); a.stuck = true; spark(a.x, a.y, 6, '#c9b79a'); if (a.o === P) combo = 0; break; }
+      if (ob1) { if (a.o.type === 3 && a.b > 0) { a.b--; a.vx *= -1; a.x += a.vx * ts; spark(a.x, a.y, 4, '#8fe8ff'); break; } imp(a); a.stuck = true; spark(a.x, a.y, 6, '#c9b79a'); if (a.o === P) combo = 0; break; }
       if (a.y > gY(a.x)) { if (a.o.type === 3 && a.b > 0) { a.b--; a.y = gY(a.x) - 1; a.vy = -Math.abs(a.vy) * 0.7; a.vx *= 0.92; spark(a.x, a.y, 4, '#8fe8ff'); break; } imp(a); a.stuck = true; spark(a.x, a.y, 5, '#c9b79a'); if (a.o === P) combo = 0; break; }
     }
     if (!a.stuck) {
-      a.vy += G; a.vx += wind;
-      if (a.o.type === 5) { const t = (a.o === P ? E : P).p[1], dx = t.x - a.x, dy = t.y - a.y, d = Math.hypot(dx, dy) || 1; a.vx += (dx / d) * 0.07; a.vy += (dy / d) * 0.07; }
-      if (parts.length < 150 && Math.random() < 0.6) parts.push({ x: a.x, y: a.y, vx: 0, vy: 0, t: 14, c: tc(a.o), r: 1.5 });
+      a.vy += G * ts; a.vx += wind * ts;
+      if (a.o.type === 5) { const t = (a.o === P ? E : P).p[1], dx = t.x - a.x, dy = t.y - a.y, d = Math.hypot(dx, dy) || 1; a.vx += (dx / d) * 0.07 * ts; a.vy += (dy / d) * 0.07 * ts; }
+      if (parts.length < 150 && Math.random() < 0.6 * ts) parts.push({ x: a.x, y: a.y, vx: 0, vy: 0, t: 14, c: tc(a.o), r: 1.5 });
     }
     if (a.o.type === 3 && a.b > 0 && (a.x < 0 || a.x > W)) { a.vx *= -1; a.x = Math.max(1, Math.min(W - 1, a.x)); a.b--; }
     else if (a.x < -50 || a.x > W + 50) a.life = 999;
   });
   arrows = arrows.filter((a) => a.life < 120);
-  pops.forEach((p) => { p.t--; p.y -= 0.6; });
+  pops.forEach((p) => { p.t -= ts; p.y -= 0.6 * ts; });
   pops = pops.filter((p) => p.t > 0);
-  [P, E].forEach((f) => f.flash--); shake *= 0.85;
+  [P, E].forEach((f) => (f.flash -= ts)); shake *= Math.pow(0.85, ts);
   refreshHudUI();
 }
 
@@ -439,9 +476,13 @@ function draw() {
     r3d.render({ W, PX, L, P, E, arrows, ob, parts, wl, rg, zp, th, shake, slow, tm });
   } else {
     ctx.save();
-    if (scene === 'play' && slow > 0) {
-      const c = E.dead ? E.p[0] : P.p[0], z = 1 + 0.35 * Math.min(1, (70 - slow) / 10, slow / 20);
-      ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.translate(-c.x, -c.y);
+    const tz = scene === 'play' && slow > 0 ? 1.38 : 1;
+    const fc = E.dead ? E.p[0] : P.p[0];
+    camZ2d += (tz - camZ2d) * 0.1;
+    camX2d += ((tz > 1 ? fc.x : W / 2) - camX2d) * 0.1;
+    camY2d += ((tz > 1 ? fc.y : H / 2) - camY2d) * 0.1;
+    if (camZ2d > 1.005) {
+      ctx.translate(W / 2, H / 2); ctx.scale(camZ2d, camZ2d); ctx.translate(-camX2d, -camY2d);
     }
     const i = scene === 'play' || scene === 'pause' ? th : 0;
     ctx.drawImage(bgc[i] || (bgc[i] = mkBG(i)), 0, 0, W, H);
@@ -706,10 +747,12 @@ let last = performance.now(), frames = 0, fpsT = last, lastFps = 60;
   while (ac >= 1 / 60) {
     ac -= 1 / 60;
     if (scene === 'play') {
-      if (slow > 0) { slow--; acc += 0.3; if (acc >= 1) { acc -= 1; step(1 / 60); } }
-      else step(1 / 60);
+      const targetTs = slow > 0 ? 0.28 : 1.0;
+      if (slow > 0) slow--;
+      timeScale += (targetTs - timeScale) * 0.25;
+      step((1 / 60) * timeScale, timeScale);
     } else if (scene === 'menu') {
-      step(1 / 60);
+      step(1 / 60, 1);
     }
   }
   draw();

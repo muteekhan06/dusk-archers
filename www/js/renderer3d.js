@@ -59,11 +59,18 @@ function createFighterRig() {
   );
   shield.visible = false;
 
-  const torso = createLimbMesh(mat, 3.2 * SCALE);
-  const legL = createLimbMesh(mat, 2.5 * SCALE);
-  const legR = createLimbMesh(mat, 2.5 * SCALE);
-  const armF = createLimbMesh(mat, 2.1 * SCALE);
-  const armB = createLimbMesh(mat, 2.1 * SCALE);
+  const torso = createLimbMesh(mat, 3.4 * SCALE);
+  const legL = createLimbMesh(mat, 2.6 * SCALE);
+  const legR = createLimbMesh(mat, 2.6 * SCALE);
+  const armF = createLimbMesh(mat, 2.2 * SCALE);
+  const armB = createLimbMesh(mat, 2.2 * SCALE);
+  const neckJoint = new THREE.Mesh(new THREE.SphereGeometry(3.5 * SCALE, 10, 8), mat);
+  const hipJoint = new THREE.Mesh(new THREE.SphereGeometry(3.6 * SCALE, 10, 8), mat);
+  const shadow = new THREE.Mesh(
+    new THREE.CircleGeometry(18 * SCALE, 16),
+    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.32 })
+  );
+  shadow.rotation.x = -Math.PI / 2;
 
   const bowMat = new THREE.MeshStandardMaterial({ color: 0x8a5a2b, roughness: 0.4, metalness: 0.2 });
   const bow = new THREE.Mesh(new THREE.TorusGeometry(18 * SCALE, 1.5 * SCALE, 8, 16, Math.PI * 0.9), bowMat);
@@ -73,9 +80,14 @@ function createFighterRig() {
     new THREE.Vector3(0, 0, 0),
   ]);
   const bowString = new THREE.Line(stringGeo, new THREE.LineBasicMaterial({ color: 0xeeeeee }));
+  const nockedArrow = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.6 * SCALE, 0.6 * SCALE, 22 * SCALE, 6),
+    new THREE.MeshBasicMaterial({ color: 0xf5e6c8 })
+  );
+  nockedArrow.visible = false;
 
-  group.add(head, torso, legL, legR, armF, armB, bow, bowString, shield);
-  return { group, mat, head, crown, halo, shield, torso, legL, legR, armF, armB, bow, bowMat, bowString };
+  group.add(head, neckJoint, hipJoint, torso, legL, legR, armF, armB, bow, bowString, nockedArrow, shield, shadow);
+  return { group, mat, head, neckJoint, hipJoint, crown, halo, shield, shadow, torso, legL, legR, armF, armB, bow, bowMat, bowString, nockedArrow };
 }
 
 export class Renderer3D {
@@ -142,6 +154,8 @@ export class Renderer3D {
     this.ringPool = [];
     this.boltLines = [];
     this.lastTh = -1;
+    this.camPos = new THREE.Vector3(0, 5.4, 28);
+    this.lookPos = new THREE.Vector3(0, 4.6, 0);
   }
 
   resize(w, h) {
@@ -178,25 +192,33 @@ export class Renderer3D {
 
     const [hx, hy] = to3(p[0].x, p[0].y, W);
     rig.head.position.set(hx, hy, 0);
+    const [nx, ny] = to3(p[1].x, p[1].y, W);
+    rig.neckJoint.position.set(nx, ny, 0);
     const [cx, cy] = to3(p[2].x, p[2].y, W);
+    rig.hipJoint.position.set(cx, cy, 0);
     rig.shield.position.set(cx, cy + 12 * SCALE, 0);
+    const [shx] = to3(p[2].x, 400, W);
+    const [, shy] = to3(p[2].x, f.y, W);
+    rig.shadow.position.set(shx, shy + 0.03, 0);
+    rig.shadow.scale.setScalar(f.dead ? 1.3 : 1.0);
 
     alignLimb(rig.torso, p[1].x, p[1].y, p[2].x, p[2].y, W, 0);
-    alignLimb(rig.legL, p[2].x, p[2].y, p[5].x, p[5].y, W, -0.1);
-    alignLimb(rig.legR, p[2].x, p[2].y, p[6].x, p[6].y, W, 0.1);
-    alignLimb(rig.armF, p[1].x, p[1].y, p[3].x, p[3].y, W, 0.14);
-    alignLimb(rig.armB, p[1].x, p[1].y, p[4].x, p[4].y, W, -0.14);
+    alignLimb(rig.legL, p[2].x, p[2].y, p[5].x, p[5].y, W, -0.09);
+    alignLimb(rig.legR, p[2].x, p[2].y, p[6].x, p[6].y, W, 0.09);
+    alignLimb(rig.armF, p[1].x, p[1].y, p[3].x, p[3].y, W, 0.12);
+    alignLimb(rig.armB, p[1].x, p[1].y, p[4].x, p[4].y, W, -0.12);
 
     if (f.dead) {
       rig.bow.visible = false;
       rig.bowString.visible = false;
+      rig.nockedArrow.visible = false;
       return;
     }
     rig.bow.visible = true;
     rig.bowString.visible = true;
     const a = Math.atan2(f.av.y, f.av.x);
     const [bx, by] = to3(p[3].x, p[3].y, W);
-    rig.bow.position.set(bx, by, 0.14);
+    rig.bow.position.set(bx, by, 0.12);
     rig.bow.rotation.set(0, 0, -a - Math.PI * 0.45);
 
     const ux = Math.cos(a), uy = Math.sin(a);
@@ -205,10 +227,16 @@ export class Renderer3D {
     const [t2x, t2y] = to3(p[3].x - px, p[3].y - py, W);
     const [n4x, n4y] = to3(p[4].x, p[4].y, W);
     const pos = rig.bowString.geometry.attributes.position;
-    pos.setXYZ(0, t1x, t1y, 0.14);
-    pos.setXYZ(1, n4x, n4y, 0.14);
-    pos.setXYZ(2, t2x, t2y, 0.14);
+    pos.setXYZ(0, t1x, t1y, 0.12);
+    pos.setXYZ(1, n4x, n4y, 0.12);
+    pos.setXYZ(2, t2x, t2y, 0.12);
     pos.needsUpdate = true;
+
+    rig.nockedArrow.visible = f.pull > 0.05;
+    if (rig.nockedArrow.visible) {
+      rig.nockedArrow.position.set((n4x + bx) * 0.5, (n4y + by) * 0.5, 0.14);
+      rig.nockedArrow.rotation.set(0, 0, -a - Math.PI * 0.5);
+    }
   }
 
   syncPool(pool, count, factory) {
@@ -339,24 +367,31 @@ export class Renderer3D {
       pos.needsUpdate = true;
     }
 
-    // Dynamic 3D Camera (subtle sway, slow-mo zoom, shake)
+    // Dynamic 3D Camera (silky smoothing + non-accumulating shake offset)
     let targetX = 0, targetY = 5.4, targetZ = Math.max(26, (W * SCALE) / (2 * Math.tan((18 * Math.PI) / 180) * this.camera.aspect) * 0.92);
+    let lookX = 0, lookY = 4.6;
     if (slow > 0) {
       const focus = E.dead ? E.p[0] : P.p[0];
       const [fx, fy] = to3(focus.x, focus.y, W);
       targetX = fx * 0.65;
-      targetY = Math.max(3.2, fy + 1.2);
+      targetY = Math.max(3.4, fy + 1.2);
       targetZ *= 0.68;
+      lookX = fx * 0.85;
+      lookY = Math.max(2.2, fy * 0.7 + 1.5);
     } else if (P.drag) {
-      targetX = -1.2;
-      targetZ *= 0.94;
+      targetX = -1.1;
+      targetZ *= 0.95;
     }
-    const sxk = (Math.random() - 0.5) * shake * 0.08;
-    const syk = (Math.random() - 0.5) * shake * 0.08;
-    this.camera.position.x += (targetX - this.camera.position.x) * 0.12 + sxk;
-    this.camera.position.y += (targetY - this.camera.position.y) * 0.12 + syk;
-    this.camera.position.z += (targetZ - this.camera.position.z) * 0.12;
-    this.camera.lookAt(this.camera.position.x * 0.45, 4.6, 0);
+    this.camPos.x += (targetX - this.camPos.x) * 0.08;
+    this.camPos.y += (targetY - this.camPos.y) * 0.08;
+    this.camPos.z += (targetZ - this.camPos.z) * 0.08;
+    this.lookPos.x += (lookX - this.lookPos.x) * 0.1;
+    this.lookPos.y += (lookY - this.lookPos.y) * 0.1;
+
+    const sxk = Math.sin(tm * 47) * shake * 0.045;
+    const syk = Math.cos(tm * 53) * shake * 0.045;
+    this.camera.position.set(this.camPos.x + sxk, this.camPos.y + syk, this.camPos.z);
+    this.camera.lookAt(this.lookPos);
 
     this.renderer.render(this.scene, this.camera);
   }
