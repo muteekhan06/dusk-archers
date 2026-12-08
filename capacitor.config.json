@@ -2,5 +2,10 @@
   "appId": "com.muteekhan.duskarchers",
   "appName": "Dusk Archers",
   "webDir": "www",
-  "backgroundColor": "#12132b"
+  "backgroundColor": "#12132b",
+  "android": {
+    "backgroundColor": "#12132b",
+    "allowMixedContent": false,
+    "captureInput": true
+  }
 }

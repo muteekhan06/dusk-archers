@@ -25,7 +25,7 @@ jobs:
           node-version: 20
 
       - name: Setup Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
@@ -36,7 +36,7 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: ${{ runner.os }}-gradle-${{ hashFiles('package.json') }}
+          key: ${{ runner.os }}-gradle-${{ hashFiles('package.json', 'scripts/patch-android.mjs') }}
           restore-keys: |
             ${{ runner.os }}-gradle-
 
@@ -47,10 +47,10 @@ jobs:
         run: npx cap add android
 
       - name: Generate Android app icons
-        run: npx --yes @capacitor/assets generate --android --iconBackgroundColor '#101010' --iconBackgroundColorDark '#101010'
+        run: npx --yes @capacitor/assets generate --android --iconBackgroundColor '#12132b' --iconBackgroundColorDark '#12132b'
 
-      - name: Lock screen orientation to landscape
-        run: sed -i 's/<activity/<activity android:screenOrientation="landscape"/' android/app/src/main/AndroidManifest.xml
+      - name: Patch Android for Edge-to-Edge Immersive & API 35
+        run: node scripts/patch-android.mjs
 
       - name: Sync Capacitor Android project
         run: npx cap sync android
