@@ -84,25 +84,27 @@
     }
 
     /* Main Menu */
-    .top-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; animation: fadeDown 0.45s cubic-bezier(0.22,1,0.36,1); }
+    .top-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; animation: fadeDownBar 0.45s cubic-bezier(0.22,1,0.36,1); }
     .top-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .coin-val { color: var(--gold); }
     .hero {
-      margin: auto; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 14px;
-      max-width: 560px; width: 100%; animation: fadeUp 0.5s cubic-bezier(0.22,1,0.36,1);
+      margin: auto; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px;
+      max-width: 480px; width: 100%; animation: fadeUp 0.5s cubic-bezier(0.22,1,0.36,1);
     }
     .title {
-      font-size: clamp(32px, 5.5vw, 52px); font-weight: 900; letter-spacing: 2px; margin: 0;
-      background: linear-gradient(180deg, #ffffff 25%, #ffd36b 100%);
-      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-      filter: drop-shadow(0 6px 18px rgba(0,0,0,0.65));
+      font-size: clamp(32px, 5.4vw, 50px); font-weight: 900; letter-spacing: 2.5px; margin: 0;
+      color: #ffffff;
+      text-shadow: 0 3px 0 #c97b1e, 0 8px 24px rgba(0, 0, 0, 0.72);
     }
-    .subtitle { font-size: 13px; color: #ffe9b8; font-weight: 600; opacity: 0.92; margin-top: -8px; letter-spacing: 0.6px; }
-    .play-cta { width: 250px; height: 48px; border-radius: 16px; }
-    .modes-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; max-width: 460px; }
-    .mode-card { padding: 10px 8px; font-size: 13px; border-radius: 14px; flex-direction: column; gap: 2px; }
-    .mode-card small { font-size: 10px; color: var(--muted); font-weight: 600; }
-    .bottom-dock { display: flex; align-items: center; justify-content: space-between; gap: 10px; animation: fadeUp 0.55s cubic-bezier(0.22,1,0.36,1); }
+    .subtitle { font-size: 13px; color: #ffe9b8; font-weight: 700; opacity: 0.95; margin-top: -6px; letter-spacing: 0.8px; text-shadow: 0 2px 8px rgba(0,0,0,0.7); }
+    .play-cta { width: 220px; height: 48px; border-radius: 999px; font-size: 17px; letter-spacing: 1px; }
+    .modes-row { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
+    .mode-pill { min-height: 36px; padding: 7px 14px; font-size: 12px; border-radius: 999px; }
+    .bottom-dock { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; animation: fadeUp 0.55s cubic-bezier(0.22,1,0.36,1); }
+    .brand-tag {
+      font-size: 10px; font-weight: 800; letter-spacing: 1.8px; color: rgba(255, 233, 184, 0.72);
+      text-shadow: 0 2px 8px rgba(0,0,0,0.65); padding: 4px 2px;
+    }
 
     /* In-Game HUD */
     #hud { justify-content: flex-start; gap: 8px; }
@@ -162,6 +164,8 @@
     .swatch { width: 30px; height: 30px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.45); }
     .card-name { font-size: 13px; font-weight: 800; }
     .list { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; max-height: 60vh; padding-right: 4px; }
+    .grid::-webkit-scrollbar, .list::-webkit-scrollbar { width: 5px; }
+    .grid::-webkit-scrollbar-thumb, .list::-webkit-scrollbar-thumb { background: rgba(255,211,107,0.35); border-radius: 999px; }
     .row-card {
       background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12);
       border-radius: 14px; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
@@ -177,6 +181,7 @@
     }
 
     @keyframes fadeUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes fadeDownBar { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
     @keyframes fadeDown { from { opacity: 0; transform: translate(-50%, -10px); } to { opacity: 1; transform: translate(-50%, 0); } }
     @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
     @keyframes scaleIn { from { opacity: 0; transform: scale(0.92); } to { opacity: 1; transform: scale(1); } }
@@ -209,17 +214,20 @@
     <div class="hero">
       <h1 class="title">DUSK ARCHERS</h1>
       <div class="subtitle">Draw. Aim. Don’t miss.</div>
-      <button id="btn-camp" class="btn btn-primary play-cta">PLAY CAMPAIGN</button>
+      <button id="btn-camp" class="btn btn-primary play-cta">PLAY</button>
       <div class="modes-row">
-        <button id="btn-surv" class="btn mode-card"><span>Survival</span><small>Endless waves</small></button>
-        <button id="btn-boss" class="btn mode-card"><span>Boss Rush</span><small>All bosses</small></button>
-        <button id="btn-duel" class="btn mode-card"><span>2P Duel</span><small>Split-screen</small></button>
+        <button id="btn-surv" class="btn mode-pill">Survival</button>
+        <button id="btn-boss" class="btn mode-pill">Boss Rush</button>
+        <button id="btn-duel" class="btn mode-pill">2P Duel</button>
       </div>
     </div>
 
     <div class="bottom-dock">
-      <button id="btn-shop" class="btn">Armory &amp; Shop</button>
-      <button id="btn-miss" class="btn">Missions</button>
+      <div class="top-group">
+        <button id="btn-shop" class="btn btn-sm">Shop</button>
+        <button id="btn-miss" class="btn btn-sm">Missions</button>
+      </div>
+      <div class="brand-tag">CAESAR STUDIOS</div>
     </div>
   </div>
 

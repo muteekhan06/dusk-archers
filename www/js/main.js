@@ -1,4 +1,5 @@
-import { AR, BW, CAP, EF, MS, SK, SV, TABS, TH, TR, UP, checkDailyStreak, save } from './data.js';
+import { AR, BW, CAP, EF, MS, SK, SV, TABS, TH, TR, UP, UP_PRICES, checkDailyStreak, save } from './data.js';
+import { LOGO_SRC } from './logo-data.js';
 import { Renderer3D } from './renderer3d.js';
 
 const c3d = document.getElementById('c3d');
@@ -8,11 +9,16 @@ const H = 450, G = 0.25, MAXV = 16;
 let W = 800, OX = 0, PX = 115, K = 1, KY = 1, bgc = [];
 const R = (a, b) => a + Math.random() * (b - a);
 
-let L, P, E, arrows = [], pops = [], st = 'play', scene = 'menu', mode = 'camp';
+let L, P, E, arrows = [], pops = [], st = 'play', scene = 'logo', mode = 'camp';
 let level = 1, score = 0, combo = 0, shake = 0, slow = 0, timeScale = 1, camZ2d = 1, camX2d = 0, camY2d = 0;
 let tm = 0, ac = 0, th = 0, wind = 0, sv = false, nxt = 0, rg = [], qk = 0;
 let evT = 15, bn = { s: '', t: 0 }, mt = [], ob = [], obT = 6, wl = [], zp = [], br = false;
-let lvC = 0, lvS = 0, mT = 0, mi = 0, AC = null, shopTab = 0, parts = [];
+let lvC = 0, lvS = 0, mT = 0, mi = 0, AC = null, shopTab = 0, parts = [], lt = 0, it = 0, fl = 0, ia = null, pendingToast = null;
+
+const LG = new Image(), SH = document.createElement('canvas');
+let LW = 345;
+LG.onload = () => { LW = 400 * LG.naturalWidth / LG.naturalHeight; SH.width = Math.round(LW * 1.6); SH.height = 640; };
+LG.src = LOGO_SRC;
 
 const r3d = new Renderer3D(c3d);
 const DL = () => level + [0, 4, 9][SV.diff || 0];
@@ -35,7 +41,11 @@ function haptic(lvl = 'LIGHT') {
   try {
     const H1 = window.Capacitor?.Plugins?.Haptics;
     if (H1) { H1.impact({ style: lvl }); return; }
-    if (navigator.vibrate) navigator.vibrate(lvl === 'HEAVY' ? 35 : lvl === 'MEDIUM' ? 20 : 10);
+    if (navigator.vibrate && (navigator.userActivation?.hasActiveActivation ?? true)) {
+      if (scene === 'play' || scene === 'menu' || scene === 'shop' || scene === 'miss' || scene === 'pause') {
+        navigator.vibrate(lvl === 'HEAVY' ? 35 : lvl === 'MEDIUM' ? 20 : 10);
+      }
+    }
   } catch (_) {}
 }
 
@@ -56,7 +66,8 @@ function snd(f, d, type) {
 
 function setViewMode(v) {
   SV.view = v === '2d' ? '2d' : '3d';
-  c3d.classList.toggle('hidden', SV.view !== '3d');
+  const show3d = SV.view === '3d' && scene !== 'logo' && scene !== 'intro';
+  c3d.classList.toggle('hidden', !show3d);
   document.querySelectorAll('#m-view-seg button').forEach((b) => b.classList.toggle('active', b.dataset.v === SV.view));
   save();
 }
@@ -103,10 +114,15 @@ function refreshHudUI() {
 
 function go(nextScene) {
   scene = nextScene;
+  const show3d = SV.view === '3d' && scene !== 'logo' && scene !== 'intro';
+  c3d.classList.toggle('hidden', !show3d);
   menuUI.classList.toggle('hidden', scene !== 'menu');
   hudUI.classList.toggle('hidden', scene !== 'play' && scene !== 'pause');
   modalUI.classList.add('hidden');
-  if (scene === 'menu') refreshMenuUI();
+  if (scene === 'menu') {
+    refreshMenuUI();
+    if (pendingToast) { showToast(pendingToast); pendingToast = null; }
+  }
   else if (scene === 'pause') openPauseModal();
   else if (scene === 'shop') openShopModal();
   else if (scene === 'miss') openMissionsModal();
@@ -468,9 +484,90 @@ function paintBG(c, t) {
 }
 function mkBG(i) { const o = document.createElement('canvas'); o.width = cv.width; o.height = cv.height; const c = o.getContext('2d'); c.setTransform(K, 0, 0, KY, 0, 0); paintBG(c, TH[i]); return o; }
 
+function lStep() {
+  lt++;
+  if (lt === 25) snd(260, 0.7, 'sine');
+  if (lt === 55) snd(520, 0.5, 'triangle');
+  if (lt > 20 && lt < 115 && lt % 2 === 0) parts.push({ x: R(W / 2 - 200, W / 2 + 200), y: R(120, 380), vx: R(-0.3, 0.3), vy: R(-1.3, -0.4), t: R(30, 60), c: '#ffd36b', r: R(1, 2.4) });
+  parts.forEach((q) => { q.x += q.vx; q.y += q.vy; q.t--; });
+  parts = parts.filter((q) => q.t > 0);
+  if (lt > 140) { it = 0; parts = []; go('intro'); }
+}
+function logo() {
+  ctx.fillStyle = '#0d0d10'; ctx.fillRect(0, 0, W, H);
+  const a = Math.min(1, lt / 30), e = 1 - Math.pow(1 - a, 3), fo = lt > 110 ? Math.max(0, 1 - (lt - 110) / 30) : 1, al = e * fo;
+  const cx = W / 2, cy = H / 2, h = 380, w = LW * (380 / 400), sc = 0.85 + 0.15 * e, pl = 0.5 + 0.5 * Math.sin(lt / 12);
+  const g = ctx.createRadialGradient(cx, cy - 20, 10, cx, cy - 20, 280);
+  g.addColorStop(0, `rgba(255,200,80,${(0.28 + 0.12 * pl) * al})`); g.addColorStop(1, 'rgba(255,200,80,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(sc, sc); ctx.globalAlpha = al;
+  if (LG.naturalWidth) {
+    ctx.drawImage(LG, -w / 2, -h / 2, w, h);
+    if (lt > 35 && lt < 105) {
+      const x = ((lt - 35) / 70) * (w + 160) - 80, k = SH.width / w, c = SH.getContext('2d');
+      c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, SH.width, SH.height);
+      c.drawImage(LG, (SH.width - w * k) / 2, 0, w * k, SH.height);
+      c.globalCompositeOperation = 'source-in';
+      const gr = c.createLinearGradient((x - 50) * k, 0, (x + 50) * k, 0);
+      gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      c.fillStyle = gr; c.fillRect(0, 0, SH.width, SH.height);
+      ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(SH, -w / 2, -h / 2, w, h); ctx.globalCompositeOperation = 'source-over';
+    }
+  }
+  ctx.restore(); ctx.globalAlpha = al;
+  parts.forEach((q) => { ctx.globalAlpha = Math.min(1, q.t / 14) * al; ctx.fillStyle = q.c; ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, 7); ctx.fill(); });
+  ctx.globalAlpha = 1;
+  T('Tap to skip', W - 26, H - 16, 13, '#ffffff88', 'right');
+}
+function iStep() {
+  it++;
+  if (it === 1) { PX = Math.round(115 + OX * 0.35); L = { ex: Math.round(W - 160), ey: 400 }; P = mk(PX, 330, 1, SK[SV.skin][1]); E = mk(L.ex, 400, -1, '#6fe3c1'); P.av = { x: Math.cos(0.5), y: -Math.sin(0.5) }; ia = null; }
+  if (it > 20 && it < 58) P.pull = Math.min(1, (it - 20) / 32);
+  if (it === 58) { P.pull = 0; snd(520, 0.15); }
+  if (it >= 58 && it <= 84) {
+    const u = (it - 58) / 26, a = P.p[3], b = E.p[0], nx = a.x + (b.x - a.x) * u, ny = a.y + (b.y - a.y) * u - Math.sin(u * Math.PI) * 70;
+    ia = { px: ia ? ia.x : nx, py: ia ? ia.y : ny, x: nx, y: ny };
+    if (parts.length < 150) parts.push({ x: nx, y: ny, vx: 0, vy: 0, t: 18, c: '#fff', r: 2 });
+  }
+  if (it === 85) { ia = null; die(E, 12, -5); spark(E.p[0].x, E.p[0].y, 24, '#ffd36b'); shake = 14; fl = 1; snd(200, 0.25, 'square'); }
+  if (!P.dead) pose(P);
+  if (!E.dead) pose(E); else physics(E, 1);
+  parts.forEach((q) => { q.x += q.vx; q.y += q.vy; q.vy += 0.12; q.t--; });
+  parts = parts.filter((q) => q.t > 0);
+  shake *= 0.88; fl *= 0.93;
+  if (it > 165) { newLevel(); go('menu'); }
+}
+function intro() {
+  const k = Math.min(1, it / 85), e = 1 - Math.pow(1 - k, 3);
+  ctx.save(); ctx.translate(W / 2, H / 2); const z = 1.4 - 0.4 * e; ctx.scale(z, z);
+  ctx.translate(-W / 2 + R(-shake, shake), -H / 2 + R(-shake, shake));
+  ctx.drawImage(bgc[0] || (bgc[0] = mkBG(0)), 0, 0, W, H);
+  ctx.fillStyle = '#151633'; ctx.fillRect(PX - 75, 330, 150, 70);
+  drawF(P); drawF(E);
+  if (ia) limb({ x: ia.x, y: ia.y }, { x: ia.x - (ia.x - ia.px) * 5, y: ia.y - (ia.y - ia.py) * 5 }, 2.5, '#f5e6c8');
+  parts.forEach((q) => { ctx.globalAlpha = Math.min(1, q.t / 14); ctx.fillStyle = q.c; ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, 7); ctx.fill(); });
+  ctx.globalAlpha = 1; ctx.restore();
+  ctx.fillStyle = '#000'; ctx.globalAlpha = Math.max(0, 1 - it / 20); ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1;
+  if (it > 86) {
+    const t = Math.min(1, (it - 86) / 22), sc = 1 + (1 - t) * 0.5;
+    ctx.globalAlpha = t; ctx.save(); ctx.translate(W / 2, 150); ctx.scale(sc, sc); T('DUSK ARCHERS', 0, 0, 58, '#fff'); ctx.restore();
+    T('Draw. Aim. Don\u2019t miss.', W / 2, 190, 20, '#ffe9b8');
+    if (Math.floor(tm * 2) % 2) T('Tap to start', W / 2, 300, 22, '#fff');
+    ctx.globalAlpha = 1;
+  } else T('Tap to skip', W - 26, H - 16, 13, '#fffa', 'right');
+  if (fl > 0.02) { ctx.fillStyle = `rgba(255,255,255,${fl})`; ctx.fillRect(0, 0, W, H); }
+}
+function wt(x, y, h, a) {
+  if (!LG.naturalWidth) return;
+  const nw = LG.naturalWidth, nh = LG.naturalHeight, sy = Math.round(nh * 0.715), sh = nh - sy, w = (h * nw) / sh;
+  ctx.globalAlpha = a; ctx.drawImage(LG, 0, sy, nw, sh, x - w / 2, y, w, h); ctx.globalAlpha = 1;
+}
+
 function draw() {
   ctx.setTransform(K, 0, 0, KY, 0, 0);
   ctx.clearRect(0, 0, W, H);
+  if (scene === 'logo') { logo(); return; }
+  if (scene === 'intro') { intro(); return; }
 
   if (SV.view === '3d') {
     r3d.render({ W, PX, L, P, E, arrows, ob, parts, wl, rg, zp, th, shake, slow, tm });
@@ -507,11 +604,12 @@ function draw() {
     ctx.restore();
   }
 
-  // Crisp shared overlay for Aim Arc & Damage Popups in BOTH 2D and 3D
+  // Crisp shared overlay for Aim Arc, Damage Popups & Watermark in BOTH 2D and 3D
   if (scene === 'play' && st === 'play') {
     drawAim(P);
     if (mode === 'duel') drawAim(E);
   }
+  if (scene === 'play' || scene === 'pause') wt(W / 2, H - 40, 32, 0.55);
   pops.forEach((p) => { ctx.globalAlpha = Math.min(1, p.t / 20); T(p.s, p.x, p.y, 20, p.c); ctx.globalAlpha = 1; });
 }
 
@@ -526,7 +624,7 @@ function openShopModal() {
     if (shopTab < 5) {
       const [, list, key, sel] = TABS[shopTab];
       bodyHtml = `<div class="grid">${list.map((it, i) => {
-        const owned = SV[key][i], eq = SV[sel] === i, pr = it[it.length - 1];
+        const owned = SV[key][i], eq = SV[sel] === i, pr = typeof it[1] === 'number' ? it[1] : it[it.length - 1];
         const col = typeof it[1] === 'string' ? it[1] : it[2] || '#ffd36b';
         return `<div class="card ${eq ? 'equipped' : ''}">
           <div class="swatch" style="background:${col}"></div>
@@ -538,7 +636,7 @@ function openShopModal() {
       }).join('')}</div>`;
     } else {
       bodyHtml = `<div class="list">${UP.map((u, i) => {
-        const lv = SV.up[i] || 0, pr = u[2] * (lv + 1);
+        const lv = SV.up[i] || 0, pr = UP_PRICES[Math.min(lv, UP_PRICES.length - 1)];
         return `<div class="row-card">
           <div><div class="card-name">${u[0]} · Lv ${lv}/5</div><div style="font-size:12px;color:var(--muted)">${u[1]}</div></div>
           <button class="btn btn-sm ${lv >= 5 ? 'btn-green' : 'btn-primary'}" data-up="${i}">${lv >= 5 ? 'MAX' : `${pr.toLocaleString()} c`}</button>
@@ -561,7 +659,7 @@ function openShopModal() {
     modalUI.querySelector('#shop-close').onclick = () => { haptic('LIGHT'); go('menu'); };
     modalUI.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => { haptic('LIGHT'); shopTab = +b.dataset.tab; renderShop(); }));
     modalUI.querySelectorAll('[data-buy]').forEach((b) => (b.onclick = () => {
-      const i = +b.dataset.buy, [, list, key, sel] = TABS[shopTab], pr = list[i][list[i].length - 1];
+      const i = +b.dataset.buy, [, list, key, sel] = TABS[shopTab], it = list[i], pr = typeof it[1] === 'number' ? it[1] : it[it.length - 1];
       if (!SV[key][i]) {
         if (SV.coins < pr) { showToast('Not enough coins!'); haptic('LIGHT'); return; }
         SV.coins -= pr; SV[key][i] = 1; haptic('MEDIUM');
@@ -569,7 +667,7 @@ function openShopModal() {
       SV[sel] = i; save(); renderShop();
     }));
     modalUI.querySelectorAll('[data-up]').forEach((b) => (b.onclick = () => {
-      const i = +b.dataset.up, lv = SV.up[i] || 0, pr = UP[i][2] * (lv + 1);
+      const i = +b.dataset.up, lv = SV.up[i] || 0, pr = UP_PRICES[Math.min(lv, UP_PRICES.length - 1)];
       if (lv >= 5) return;
       if (SV.coins < pr) { showToast('Not enough coins!'); haptic('LIGHT'); return; }
       SV.coins -= pr; SV.up[i] = lv + 1; haptic('MEDIUM'); save(); renderShop();
@@ -645,6 +743,8 @@ function pt(e) { const r = cv.getBoundingClientRect(); return { x: ((e.clientX -
 cv.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (_) {}
+  if (scene === 'logo') { it = 0; parts = []; go('intro'); return; }
+  if (scene === 'intro') { newLevel(); go('menu'); return; }
   if (scene !== 'play' || st !== 'play') return;
   const q = pt(e);
   const ca = arrows.find((a) => a.o === P && a.o.type === 9 && !a.stuck && !a.sp);
@@ -731,9 +831,8 @@ addEventListener('resize', resize);
 resize();
 newLevel();
 setViewMode(SV.view);
-go('menu');
-const streakMsg = checkDailyStreak();
-if (streakMsg) showToast(streakMsg);
+go('logo');
+pendingToast = checkDailyStreak();
 
 // Expose debug handle for live inspection
 window.__DUSK = { getState: () => ({ scene, st, mode, level, view: SV.view, W, H, fps: lastFps, P, E }), setViewMode, go };
@@ -746,7 +845,9 @@ let last = performance.now(), frames = 0, fpsT = last, lastFps = 60;
   if (t - fpsT >= 1000) { lastFps = Math.round((frames * 1000) / (t - fpsT)); frames = 0; fpsT = t; }
   while (ac >= 1 / 60) {
     ac -= 1 / 60;
-    if (scene === 'play') {
+    if (scene === 'logo') lStep();
+    else if (scene === 'intro') iStep();
+    else if (scene === 'play') {
       const targetTs = slow > 0 ? 0.28 : 1.0;
       if (slow > 0) slow--;
       timeScale += (targetTs - timeScale) * 0.25;

@@ -1,58 +1,60 @@
 export const SK = [
   ['Amber', '#ffb347', 0],
-  ['Crimson', '#ff6b6b', 600],
-  ['Azure', '#5cc8ff', 1200],
-  ['Violet', '#c78bff', 1800],
-  ['Jade', '#3ddc97', 2500],
-  ['Shadow', '#8b8fa8', 3500],
-  ['Gold', '#ffd23f', 5000],
+  ['Crimson', '#ff6b6b', 10000],
+  ['Azure', '#5cc8ff', 12500],
+  ['Violet', '#c78bff', 15000],
+  ['Jade', '#3ddc97', 18000],
+  ['Shadow', '#8b8fa8', 21000],
+  ['Gold', '#ffd23f', 25000],
 ];
 
 export const AR = [
   ['Standard', 0, '#f5e6c8'],
-  ['Fire +50%', 800, '#ff9a3c'],
-  ['Triple shot', 2200, '#f5e6c8'],
-  ['Bouncing', 1200, '#8fe8ff'],
-  ['Explosive', 3500, '#ff5d5d'],
-  ['Homing', 2800, '#d38bff'],
-  ['Piercing', 1600, '#ffe36b'],
-  ['Black hole', 5000, '#7a5cff'],
-  ['Chain bolt', 3200, '#ffee55'],
-  ['Clone', 4200, '#7dffb0'],
+  ['Fire +50%', 10000, '#ff9a3c'],
+  ['Triple shot', 14000, '#f5e6c8'],
+  ['Bouncing', 11500, '#8fe8ff'],
+  ['Explosive', 22000, '#ff5d5d'],
+  ['Homing', 18000, '#d38bff'],
+  ['Piercing', 13000, '#ffe36b'],
+  ['Black hole', 25000, '#7a5cff'],
+  ['Chain bolt', 20000, '#ffee55'],
+  ['Clone', 23500, '#7dffb0'],
 ];
 
 export const BW = [
   ['Wood', '#8a5a2b', 0],
-  ['Bone', '#e8e0cc', 600],
-  ['Crystal', '#8fe8ff', 1200],
-  ['Flame', '#ff7a3c', 2000],
-  ['Jade', '#3ddc97', 1600],
-  ['Shadow', '#6a6fa0', 3000],
-  ['Golden', '#ffd23f', 4500],
+  ['Bone', '#e8e0cc', 10000],
+  ['Crystal', '#8fe8ff', 12500],
+  ['Flame', '#ff7a3c', 16000],
+  ['Jade', '#3ddc97', 14500],
+  ['Shadow', '#6a6fa0', 20000],
+  ['Golden', '#ffd23f', 25000],
 ];
 
 export const TR = [
   ['White', '#ffffff', 0],
-  ['Gold', '#ffd36b', 500],
-  ['Cyan', '#5cf2ff', 1000],
-  ['Rainbow', null, 3500],
-  ['Pink', '#ff7bd5', 1500],
-  ['Lime', '#b8ff5c', 2000],
+  ['Gold', '#ffd36b', 10000],
+  ['Cyan', '#5cf2ff', 13000],
+  ['Rainbow', null, 25000],
+  ['Pink', '#ff7bd5', 16000],
+  ['Lime', '#b8ff5c', 20000],
 ];
 
 export const EF = [
   ['Classic', '#ffffff', 0],
-  ['Confetti', '#ff7bd5', 800],
-  ['Gold burst', '#ffd23f', 2000],
-  ['Smoke', '#aaaaaa', 500],
-  ['Ice', '#aee8ff', 1200],
+  ['Confetti', '#ff7bd5', 12000],
+  ['Gold burst', '#ffd23f', 25000],
+  ['Smoke', '#aaaaaa', 10000],
+  ['Ice', '#aee8ff', 16000],
 ];
 
+export const UP_PRICES = [10000, 13500, 17500, 21000, 25000];
+
 export const UP = [
-  ['Max Health', '+20 HP per level', 800],
-  ['Arrow Damage', '+10% damage per level', 800],
-  ['Coin Bonus', '+10% coins per level', 800],
-  ['Regeneration', '+0.25 HP/sec per level', 800],
+  ['Max Health', '+20 HP per level', 10000],
+  ['Arrow Damage', '+10% damage per level', 10000],
+  ['Coin Bonus', '+10% coins per level', 10000],
+  ['Regeneration', '+0.25 HP/sec per level', 10000],
 ];
 
 export const MS = [
