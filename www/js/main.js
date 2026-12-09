@@ -74,9 +74,8 @@ function setViewMode(v) {
 
 function refreshMenuUI() {
   $('m-coins').textContent = SV.coins.toLocaleString();
-  $('m-best').textContent = `Best Lv ${SV.best} · Wave ${SV.bs || 0}`;
   $('m-diff').textContent = ['Normal', 'Hard', 'Insane'][SV.diff || 0];
-  $('m-mute').textContent = SV.mute ? 'SFX OFF' : 'SFX ON';
+  $('m-mute-ico').style.opacity = SV.mute ? '0.4' : '1';
   document.querySelectorAll('#m-view-seg button').forEach((b) => b.classList.toggle('active', b.dataset.v === SV.view));
 }
 
@@ -87,16 +86,14 @@ function refreshHudUI() {
   $('h-php').textContent = `${Math.ceil(P.hp)}/${P.mx || 100}`;
   $('h-ehp').textContent = `${Math.ceil(E.hp)}/${E.mx || 100}`;
   $('h-pfill').style.width = pp + '%';
-  $('h-pfill').style.background = P.col;
   $('h-ptrail').style.width = pp + '%';
   $('h-efill').style.width = ep + '%';
-  $('h-efill').style.background = E.col;
   $('h-etrail').style.width = ep + '%';
 
-  $('h-lvl').textContent = mode === 'camp' ? `${br ? 'Boss' : sv ? 'Wave' : 'Lv'} ${level}${E.boss ? ' BOSS' : ''}` : 'Duel';
-  $('h-score').textContent = `${score.toLocaleString()} pts${combo > 1 ? ` · x${combo}` : ''}`;
-  const wStr = Math.abs(wind) < 0.002 ? 'Calm' : (wind > 0 ? '→' : '←').repeat(1 + Math.round(Math.abs(wind) * 120));
-  $('h-wind').textContent = `${TH[th].n} · Wind: ${wStr}`;
+  $('h-lvl').textContent = mode === 'camp' ? `${br ? 'BOSS' : sv ? 'WAVE' : 'LV'} ${level}` : 'DUEL';
+  $('h-score').textContent = `SCORE ${score.toLocaleString()}${combo > 1 ? ` x${combo}` : ''}`;
+  const wStr = Math.abs(wind) < 0.002 ? 'CALM' : (wind > 0 ? '→' : '←').repeat(1 + Math.round(Math.abs(wind) * 120));
+  $('h-wind').textContent = `WIND ${wStr}`;
   $('h-ekind').textContent = mode === 'camp' ? `${E.el ? 'ELITE ' : ''}${E.kind.toUpperCase()}` : 'PLAYER 2';
 
   const ban = $('h-banner');
@@ -444,18 +441,24 @@ function drawAim(f) {
   if (!f.drag || f.dead) return;
   const v = dv(f);
   ctx.save();
-  ctx.strokeStyle = v.l <= 14 ? 'rgba(255,107,107,0.65)' : 'rgba(255,211,107,0.65)';
-  ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(f.drag.sx, f.drag.sy, 18, 0, 7); ctx.stroke();
-  if (v.l <= 14) { T('Cancel', f.drag.sx, f.drag.sy - 24, 12, '#ffb3b3'); ctx.restore(); return; }
+  if (v.l <= 14) {
+    ctx.strokeStyle = 'rgba(255,107,107,0.75)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(f.drag.sx, f.drag.sy, 18, 0, 7); ctx.stroke();
+    T('Cancel', f.drag.sx, f.drag.sy - 24, 12, '#ffb3b3'); ctx.restore(); return;
+  }
   const pct = Math.min(1, v.l / 120);
-  ctx.strokeStyle = '#ffd36b'; ctx.lineWidth = 2.5;
-  ctx.beginPath(); ctx.arc(f.p[3].x, f.p[3].y, 16, -Math.PI / 2, -Math.PI / 2 + pct * Math.PI * 2); ctx.stroke();
-  T(Math.round(pct * 100) + '%', f.p[0].x, f.p[0].y - 22, 13, '#ffe9b8');
+  const rx = f.p[3].x + f.dir * 38, ry = f.p[3].y + 38;
+  ctx.fillStyle = 'rgba(16, 18, 44, 0.72)'; ctx.beginPath(); ctx.arc(rx, ry, 24, 0, 7); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,211,107,0.28)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(rx, ry, 22, 0, 7); ctx.stroke();
+  ctx.strokeStyle = '#ffd36b'; ctx.lineWidth = 3.5; ctx.setLineDash([4, 3]);
+  ctx.beginPath(); ctx.arc(rx, ry, 22, -Math.PI / 2, -Math.PI / 2 + pct * Math.PI * 2); ctx.stroke();
+  ctx.setLineDash([]);
+  T(Math.round(pct * 100) + '%', rx, ry + 5, 13, '#ffe9b8');
   let ax = f.p[3].x, ay = f.p[3].y, vx = v.x, vy = v.y;
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 18; i++) {
     ax += vx; ay += vy; vy += G; vx += wind;
     if (ay > 400) break;
-    if (i % 2 === 0) { ctx.globalAlpha = (1 - i / 16) * 0.75; ctx.fillStyle = '#ffe9b8'; ctx.beginPath(); ctx.arc(ax, ay, 2.5 - i * 0.08, 0, 7); ctx.fill(); }
+    if (i % 2 === 0) { ctx.globalAlpha = (1 - i / 18) * 0.85; ctx.fillStyle = '#ffe9b8'; ctx.beginPath(); ctx.arc(ax, ay, 2.8 - i * 0.08, 0, 7); ctx.fill(); }
   }
   ctx.restore();
 }
@@ -609,13 +612,23 @@ function draw() {
     drawAim(P);
     if (mode === 'duel') drawAim(E);
   }
-  if (scene === 'play' || scene === 'pause') wt(W / 2, H - 40, 32, 0.55);
   pops.forEach((p) => { ctx.globalAlpha = Math.min(1, p.t / 20); T(p.s, p.x, p.y, 20, p.c); ctx.globalAlpha = 1; });
+}
+
+function shopPreviewSvg(tab, col, i) {
+  if (tab === 0) return `<svg width="36" height="36" viewBox="0 0 24 24"><path d="M12 2c-4.5 0-7.5 3.2-7.5 7.5V16l3.5 5h8l3.5-5V9.5C19.5 5.2 16.5 2 12 2z" fill="${col}" stroke="#12132b" stroke-width="1.2"/><rect x="5.5" y="9" width="13" height="2.6" fill="#12132b"/></svg>`;
+  if (tab === 1) {
+    const extra = i === 1 ? '<circle cx="17" cy="7" r="4" fill="#ff7a3c" opacity=".55"/>' : i === 4 ? '<circle cx="15" cy="9" r="3.5" fill="#ff5d5d"/>' : i === 7 ? '<circle cx="12" cy="12" r="6" fill="#7a5cff" opacity=".4"/>' : '';
+    return `<svg width="38" height="38" viewBox="0 0 24 24">${extra}<path d="M4 20L19 5M19 5h-5.5M19 5v5.5" stroke="${col}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M4 20l3-1-2-2-1 3z" fill="#e0755a"/></svg>`;
+  }
+  if (tab === 2) return `<svg width="36" height="36" viewBox="0 0 24 24"><path d="M8 3c8 4 8 14 0 18" stroke="${col}" stroke-width="3.2" stroke-linecap="round" fill="none"/><path d="M8 3l9 9-9 9" stroke="#f8fafc" stroke-width="1.3" fill="none"/></svg>`;
+  return `<svg width="36" height="36" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="${col}" opacity="0.35"/><circle cx="12" cy="12" r="5" fill="${col}"/><circle cx="12" cy="12" r="2" fill="#fff"/></svg>`;
 }
 
 /* ---- Modals (Shop, Missions, Pause, Result) ---- */
 function openShopModal() {
   modalUI.classList.remove('hidden');
+  const coinSvg = `<svg class="ico" style="width:13px;height:13px" viewBox="0 0 24 24" fill="#ffd36b"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5" fill="#c97c14"/></svg>`;
   const renderShop = () => {
     const tabsHtml = [...TABS.map((t, i) => `<button class="tab-btn ${shopTab === i ? 'active' : ''}" data-tab="${i}">${t[0]}</button>`),
       `<button class="tab-btn ${shopTab === 5 ? 'active' : ''}" data-tab="5">Upgrades</button>`].join('');
@@ -626,12 +639,15 @@ function openShopModal() {
       bodyHtml = `<div class="grid">${list.map((it, i) => {
         const owned = SV[key][i], eq = SV[sel] === i, pr = typeof it[1] === 'number' ? it[1] : it[it.length - 1];
         const col = typeof it[1] === 'string' ? it[1] : it[2] || '#ffd36b';
-        return `<div class="card ${eq ? 'equipped' : ''}">
-          <div class="swatch" style="background:${col}"></div>
+        const pill = eq
+          ? `<span class="price-pill eq">EQUIPPED</span>`
+          : owned
+          ? `<span class="price-pill own">EQUIP</span>`
+          : `<span class="price-pill">${coinSvg}${pr.toLocaleString()}</span>`;
+        return `<div class="card ${eq ? 'equipped' : ''}" data-buy="${i}">
+          <div class="card-preview">${shopPreviewSvg(shopTab, col, i)}</div>
           <div class="card-name">${it[0]}</div>
-          <button class="btn btn-sm ${eq ? 'btn-green' : owned ? '' : 'btn-primary'}" data-buy="${i}">
-            ${eq ? 'Equipped' : owned ? 'Equip' : `${pr.toLocaleString()} c`}
-          </button>
+          ${pill}
         </div>`;
       }).join('')}</div>`;
     } else {
@@ -646,11 +662,12 @@ function openShopModal() {
 
     modalUI.innerHTML = `<div class="panel">
       <div class="panel-head">
-        <h2 class="panel-title">Armory &amp; Shop</h2>
-        <div style="display:flex;gap:8px;align-items:center">
-          <div class="pill"><span>Coins</span><span class="coin-val">${SV.coins.toLocaleString()}</span></div>
-          <button class="btn btn-sm" id="shop-close">Back</button>
+        <div><button class="btn btn-sm" id="shop-close">&lt; Back</button></div>
+        <div class="panel-title-wrap">
+          <h2 class="panel-title">ARMORY</h2>
+          <div class="panel-sub">DUSK ARCHERS</div>
         </div>
+        <div style="text-align:right"><div class="pill">${coinSvg}<span class="coin-val">${SV.coins.toLocaleString()}</span></div></div>
       </div>
       <div class="tabs">${tabsHtml}</div>
       ${bodyHtml}
@@ -680,8 +697,12 @@ function openMissionsModal() {
   modalUI.classList.remove('hidden');
   modalUI.innerHTML = `<div class="panel">
     <div class="panel-head">
-      <h2 class="panel-title">Daily Missions · Streak ${SV.streak || 1}d</h2>
-      <button class="btn btn-sm" id="miss-close">Back</button>
+      <div><button class="btn btn-sm" id="miss-close">&lt; Back</button></div>
+      <div class="panel-title-wrap">
+        <h2 class="panel-title">MISSIONS</h2>
+        <div class="panel-sub">DAILY STREAK · ${SV.streak || 1}D</div>
+      </div>
+      <div></div>
     </div>
     <div class="list">${MS.map((m, i) => {
       const v = Math.min(SV.m[m[1]] || 0, m[2]), done = SV.m.c[i];

@@ -64,29 +64,30 @@ jobs:
       - name: Prepare APK output
         run: |
           mkdir -p release-apk
-          cp android/app/build/outputs/apk/debug/app-debug.apk release-apk/DuskArchers.apk
-          ls -lh release-apk/DuskArchers.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk release-apk/DuskArchers-v2.apk
+          ls -lh release-apk/DuskArchers-v2.apk
 
       - name: Upload APK workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: dusk-archers-apk
-          path: release-apk/DuskArchers.apk
+          name: dusk-archers-v2-apk
+          path: release-apk/DuskArchers-v2.apk
           if-no-files-found: error
 
-      - name: Publish latest APK to GitHub Releases
-        if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+      - name: Publish v2 APK to GitHub Releases
+        if: github.ref == 'refs/heads/v2' || github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: latest
-          name: Dusk Archers (Latest APK)
+          tag_name: v2
+          name: Dusk Archers v2
           body: |
-            Automated Android APK build for **Dusk Archers**.
+            Automated Android APK build for **Dusk Archers v2**.
 
+            - **Branch:** `v2`
             - **Commit:** `${{ github.sha }}`
             - **Workflow Run:** [View Build Logs](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})
 
-            Download `DuskArchers.apk` below and install it on your Android device (enable *Install unknown apps* if prompted).
-          files: release-apk/DuskArchers.apk
-          make_latest: true
+            Download `DuskArchers-v2.apk` below and install it on your Android device.
+          files: release-apk/DuskArchers-v2.apk
+          make_latest: false
           overwrite_files: true
