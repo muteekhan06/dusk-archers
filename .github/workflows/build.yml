@@ -47,7 +47,7 @@ jobs:
         run: npx cap add android
 
       - name: Generate Android app icons
-        run: npx --yes @capacitor/assets generate --android --iconBackgroundColor '#12132b' --iconBackgroundColorDark '#12132b'
+        run: npx --yes @capacitor/assets generate --android --iconBackgroundColor '#1d2050' --iconBackgroundColorDark '#1d2050'
 
       - name: Patch Android for Edge-to-Edge Immersive & API 35
         run: node scripts/patch-android.mjs
